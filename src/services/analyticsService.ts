@@ -626,8 +626,191 @@ export function identifyRiskCategories(tickets: Ticket[]): RiskCategory[] {
 }
 
 // ============================================================================
-// COMPOSITE KPI CALCULATION
+// HISTORICAL COMPARISON ANALYSIS
 // ============================================================================
+
+export interface HistoricalComparison {
+  period1: {
+    label: string;
+    startDate: string;
+    endDate: string;
+    kpis: KPIMetrics;
+    slaByPriority: SLAComplianceByPriority[];
+  };
+  period2: {
+    label: string;
+    startDate: string;
+    endDate: string;
+    kpis: KPIMetrics;
+    slaByPriority: SLAComplianceByPriority[];
+  };
+  changes: {
+    totalTickets: { value: number; percentage: number; trend: 'up' | 'down' | 'same' };
+    slaCompliance: { value: number; percentage: number; trend: 'up' | 'down' | 'same' };
+    avgResolutionTime: { value: number | null; percentage: number | null; trend: 'up' | 'down' | 'same' };
+    escalationRate: { value: number; percentage: number; trend: 'up' | 'down' | 'same' };
+    resolutionRate: { value: number; percentage: number; trend: 'up' | 'down' | 'same' };
+  };
+}
+
+/**
+ * Calculate historical comparison between two time periods
+ */
+export function calculateHistoricalComparison(
+  tickets: Ticket[],
+  period1Start: Date,
+  period1End: Date,
+  period2Start: Date,
+  period2End: Date,
+  period1Label: string = 'Previous Period',
+  period2Label: string = 'Current Period'
+): HistoricalComparison {
+  // Filter tickets for each period
+  const period1Tickets = tickets.filter(ticket => {
+    if (!ticket.created_at) return false;
+    const createdDate = new Date(ticket.created_at);
+    return createdDate >= period1Start && createdDate <= period1End;
+  });
+
+  const period2Tickets = tickets.filter(ticket => {
+    if (!ticket.created_at) return false;
+    const createdDate = new Date(ticket.created_at);
+    return createdDate >= period2Start && createdDate <= period2End;
+  });
+
+  // Calculate KPIs for each period
+  const period1KPIs = calculateAllKPIs(period1Tickets);
+  const period2KPIs = calculateAllKPIs(period2Tickets);
+
+  const period1SLA = calculateSLAComplianceByPriority(period1Tickets);
+  const period2SLA = calculateSLAComplianceByPriority(period2Tickets);
+
+  // Calculate changes
+  const calculateChange = (current: number, previous: number) => {
+    const diff = current - previous;
+    const percentage = previous !== 0 ? (diff / previous) * 100 : 0;
+    let trend: 'up' | 'down' | 'same' = 'same';
+    if (diff > 0) trend = 'up';
+    else if (diff < 0) trend = 'down';
+
+    return {
+      value: parseFloat(diff.toFixed(2)),
+      percentage: parseFloat(percentage.toFixed(2)),
+      trend,
+    };
+  };
+
+  const calculateTimeChange = (current: number | null, previous: number | null) => {
+    if (current === null || previous === null) {
+      return { value: null, percentage: null, trend: 'same' as const };
+    }
+    const diff = current - previous;
+    const percentage = previous !== 0 ? (diff / previous) * 100 : 0;
+    let trend: 'up' | 'down' | 'same' = 'same';
+    if (diff > 0) trend = 'up'; // Higher time = worse
+    else if (diff < 0) trend = 'down'; // Lower time = better
+
+    return {
+      value: parseFloat(diff.toFixed(2)),
+      percentage: parseFloat(percentage.toFixed(2)),
+      trend,
+    };
+  };
+
+  return {
+    period1: {
+      label: period1Label,
+      startDate: period1Start.toISOString().split('T')[0],
+      endDate: period1End.toISOString().split('T')[0],
+      kpis: period1KPIs,
+      slaByPriority: period1SLA,
+    },
+    period2: {
+      label: period2Label,
+      startDate: period2Start.toISOString().split('T')[0],
+      endDate: period2End.toISOString().split('T')[0],
+      kpis: period2KPIs,
+      slaByPriority: period2SLA,
+    },
+    changes: {
+      totalTickets: calculateChange(period2KPIs.total_tickets, period1KPIs.total_tickets),
+      slaCompliance: calculateChange(period2KPIs.sla_compliance_rate, period1KPIs.sla_compliance_rate),
+      avgResolutionTime: calculateTimeChange(period2KPIs.avg_resolution_hours, period1KPIs.avg_resolution_hours),
+      escalationRate: calculateChange(period2KPIs.escalation_rate, period1KPIs.escalation_rate),
+      resolutionRate: calculateChange(
+        period2KPIs.resolved_tickets + period2KPIs.closed_tickets,
+        period1KPIs.resolved_tickets + period1KPIs.closed_tickets
+      ),
+    },
+  };
+}
+
+/**
+ * Generate common comparison periods
+ */
+export function generateComparisonPeriods(baseDate: Date = new Date()) {
+  const periods = [];
+
+  // Current vs Previous Month
+  const currentMonthStart = new Date(baseDate.getFullYear(), baseDate.getMonth(), 1);
+  const currentMonthEnd = new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, 0);
+
+  const previousMonthStart = new Date(baseDate.getFullYear(), baseDate.getMonth() - 1, 1);
+  const previousMonthEnd = new Date(baseDate.getFullYear(), baseDate.getMonth(), 0);
+
+  periods.push({
+    label: 'Month-over-Month',
+    period1Start: previousMonthStart,
+    period1End: previousMonthEnd,
+    period2Start: currentMonthStart,
+    period2End: currentMonthEnd,
+    period1Label: `${previousMonthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`,
+    period2Label: `${currentMonthStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`,
+  });
+
+  // Current vs Previous Quarter
+  const currentQuarter = Math.floor((baseDate.getMonth() + 3) / 3);
+  const currentQuarterStart = new Date(baseDate.getFullYear(), (currentQuarter - 1) * 3, 1);
+  const currentQuarterEnd = new Date(baseDate.getFullYear(), currentQuarter * 3, 0);
+
+  const previousQuarter = currentQuarter - 1 || 4;
+  const previousQuarterYear = previousQuarter === 4 ? baseDate.getFullYear() - 1 : baseDate.getFullYear();
+  const previousQuarterStart = new Date(previousQuarterYear, (previousQuarter - 1) * 3, 1);
+  const previousQuarterEnd = new Date(previousQuarterYear, previousQuarter * 3, 0);
+
+  periods.push({
+    label: 'Quarter-over-Quarter',
+    period1Start: previousQuarterStart,
+    period1End: previousQuarterEnd,
+    period2Start: currentQuarterStart,
+    period2End: currentQuarterEnd,
+    period1Label: `Q${previousQuarter} ${previousQuarterYear}`,
+    period2Label: `Q${currentQuarter} ${baseDate.getFullYear()}`,
+  });
+
+  // Current vs Previous Week
+  const currentWeekStart = new Date(baseDate);
+  currentWeekStart.setDate(baseDate.getDate() - baseDate.getDay());
+  const currentWeekEnd = new Date(currentWeekStart);
+  currentWeekEnd.setDate(currentWeekStart.getDate() + 6);
+
+  const previousWeekStart = new Date(currentWeekStart);
+  previousWeekStart.setDate(currentWeekStart.getDate() - 7);
+  const previousWeekEnd = new Date(previousWeekStart);
+  previousWeekEnd.setDate(previousWeekStart.getDate() + 6);
+
+  periods.push({
+    label: 'Week-over-Week',
+    period1Start: previousWeekStart,
+    period1End: previousWeekEnd,
+    period2Start: currentWeekStart,
+    period2End: currentWeekEnd,
+    period1Label: `Week of ${previousWeekStart.toLocaleDateString()}`,
+    period2Label: `Week of ${currentWeekStart.toLocaleDateString()}`,
+  });
+
+  return periods;
+}
 
 /**
  * Calculate All KPIs in Single Function
@@ -666,6 +849,249 @@ export function calculateAllKPIs(tickets: Ticket[]): KPIMetrics {
   };
 }
 
+// ============================================================================
+// DEPARTMENT-LEVEL ANALYTICS
+// ============================================================================
+
+export interface DepartmentAnalytics {
+  department: string;
+  totalTickets: number;
+  ticketBreakdown: {
+    open: number;
+    inProgress: number;
+    resolved: number;
+    closed: number;
+    escalated: number;
+  };
+  kpis: {
+    avgResolutionHours: number | null;
+    slaComplianceRate: number;
+    escalationRate: number;
+    topCategories: Array<{ category: string; count: number; percentage: number }>;
+    topIssues: Array<{ title: string; count: number; category: string }>;
+  };
+  trends: {
+    dailyVolume: TrendDataPoint[];
+    categoryTrends: Array<{ category: string; trend: TrendDataPoint[] }>;
+  };
+  comparison: {
+    vsCompanyAvg: {
+      resolutionTime: { dept: number | null; company: number | null; difference: number | null };
+      slaCompliance: { dept: number; company: number; difference: number };
+      escalationRate: { dept: number; company: number; difference: number };
+    };
+  };
+}
+
+export interface DepartmentComparison {
+  departments: DepartmentAnalytics[];
+  rankings: {
+    byVolume: Array<{ department: string; tickets: number; rank: number }>;
+    byResolutionTime: Array<{ department: string; avgHours: number | null; rank: number }>;
+    bySLACompliance: Array<{ department: string; complianceRate: number; rank: number }>;
+    byEscalationRate: Array<{ department: string; escalationRate: number; rank: number }>;
+  };
+  insights: {
+    bestPerforming: string;
+    mostImproved: string | null;
+    highestRisk: string;
+    recommendations: string[];
+  };
+}
+
+/**
+ * Calculate comprehensive department-level analytics
+ */
+export function calculateDepartmentAnalytics(
+  tickets: Ticket[],
+  departmentName: string,
+  days: number = 30
+): DepartmentAnalytics {
+  // Filter tickets for this department
+  const deptTickets = tickets.filter(t => t.requester_department === departmentName);
+
+  // Basic ticket breakdown
+  const ticketBreakdown = {
+    open: deptTickets.filter(t => t.status === 'open').length,
+    inProgress: deptTickets.filter(t => t.status === 'in_progress').length,
+    resolved: deptTickets.filter(t => t.status === 'resolved').length,
+    closed: deptTickets.filter(t => t.status === 'closed').length,
+    escalated: deptTickets.filter(t => t.status === 'escalated').length,
+  };
+
+  // Department KPIs
+  const deptKPIs = calculateAllKPIs(deptTickets);
+
+  // Top categories for this department
+  const categoryCount = new Map<string, number>();
+  deptTickets.forEach(ticket => {
+    if (ticket.category) {
+      categoryCount.set(ticket.category, (categoryCount.get(ticket.category) || 0) + 1);
+    }
+  });
+
+  const totalDeptTickets = deptTickets.length;
+  const topCategories = Array.from(categoryCount.entries())
+    .map(([category, count]) => ({
+      category: category.charAt(0).toUpperCase() + category.slice(1),
+      count,
+      percentage: parseFloat(((count / totalDeptTickets) * 100).toFixed(2)),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  // Top recurring issues
+  const issueCount = new Map<string, { count: number; category: string }>();
+  deptTickets.forEach(ticket => {
+    const key = ticket.title.toLowerCase().trim();
+    const existing = issueCount.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      issueCount.set(key, { count: 1, category: ticket.category || 'Other' });
+    }
+  });
+
+  const topIssues = Array.from(issueCount.entries())
+    .map(([title, data]) => ({
+      title: title.charAt(0).toUpperCase() + title.slice(1),
+      count: data.count,
+      category: data.category.charAt(0).toUpperCase() + data.category.slice(1),
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+
+  // Department trends
+  const dailyVolume = calculateDailyTrends(deptTickets, days);
+
+  // Category trends (simplified - just volume per category over time)
+  const categoryTrends = topCategories.map(cat => ({
+    category: cat.category,
+    trend: calculateDailyTrends(
+      deptTickets.filter(t => t.category?.toLowerCase() === cat.category.toLowerCase()),
+      days
+    ),
+  }));
+
+  return {
+    department: departmentName,
+    totalTickets: totalDeptTickets,
+    ticketBreakdown,
+    kpis: {
+      avgResolutionHours: deptKPIs.avg_resolution_hours,
+      slaComplianceRate: deptKPIs.sla_compliance_rate,
+      escalationRate: deptKPIs.escalation_rate,
+      topCategories,
+      topIssues,
+    },
+    trends: {
+      dailyVolume,
+      categoryTrends,
+    },
+    comparison: {
+      vsCompanyAvg: {
+        resolutionTime: { dept: null, company: null, difference: null }, // Will be calculated in comparison function
+        slaCompliance: { dept: 0, company: 0, difference: 0 },
+        escalationRate: { dept: 0, company: 0, difference: 0 },
+      },
+    },
+  };
+}
+
+/**
+ * Calculate department comparison analytics
+ */
+export function calculateDepartmentComparison(
+  tickets: Ticket[],
+  days: number = 30
+): DepartmentComparison {
+  // Get unique departments
+  const departments = [...new Set(tickets.map(t => t.requester_department).filter(Boolean))];
+
+  // Calculate analytics for each department
+  const deptAnalytics = departments.map(dept =>
+    calculateDepartmentAnalytics(tickets, dept, days)
+  );
+
+  // Calculate company-wide averages
+  const companyKPIs = calculateAllKPIs(tickets);
+
+  // Update comparison data
+  deptAnalytics.forEach(dept => {
+    const resolutionDiff = dept.kpis.avgResolutionHours !== null && companyKPIs.avg_resolution_hours !== null
+      ? dept.kpis.avgResolutionHours - companyKPIs.avg_resolution_hours
+      : null;
+
+    dept.comparison.vsCompanyAvg = {
+      resolutionTime: {
+        dept: dept.kpis.avgResolutionHours,
+        company: companyKPIs.avg_resolution_hours,
+        difference: resolutionDiff,
+      },
+      slaCompliance: {
+        dept: dept.kpis.slaComplianceRate,
+        company: companyKPIs.sla_compliance_rate,
+        difference: dept.kpis.slaComplianceRate - companyKPIs.sla_compliance_rate,
+      },
+      escalationRate: {
+        dept: dept.kpis.escalationRate,
+        company: companyKPIs.escalation_rate,
+        difference: dept.kpis.escalationRate - companyKPIs.escalation_rate,
+      },
+    };
+  });
+
+  // Generate rankings
+  const rankings = {
+    byVolume: deptAnalytics
+      .map(dept => ({ department: dept.department, tickets: dept.totalTickets, rank: 0 }))
+      .sort((a, b) => b.tickets - a.tickets)
+      .map((item, index) => ({ ...item, rank: index + 1 })),
+
+    byResolutionTime: deptAnalytics
+      .filter(dept => dept.kpis.avgResolutionHours !== null)
+      .map(dept => ({ department: dept.department, avgHours: dept.kpis.avgResolutionHours, rank: 0 }))
+      .sort((a, b) => (a.avgHours || 0) - (b.avgHours || 0)) // Lower time is better
+      .map((item, index) => ({ ...item, rank: index + 1 })),
+
+    bySLACompliance: deptAnalytics
+      .map(dept => ({ department: dept.department, complianceRate: dept.kpis.slaComplianceRate, rank: 0 }))
+      .sort((a, b) => b.complianceRate - a.complianceRate) // Higher compliance is better
+      .map((item, index) => ({ ...item, rank: index + 1 })),
+
+    byEscalationRate: deptAnalytics
+      .map(dept => ({ department: dept.department, escalationRate: dept.kpis.escalationRate, rank: 0 }))
+      .sort((a, b) => a.escalationRate - b.escalationRate) // Lower escalation is better
+      .map((item, index) => ({ ...item, rank: index + 1 })),
+  };
+
+  // Generate insights
+  const bestPerforming = rankings.bySLACompliance[0]?.department || 'N/A';
+  const highestRisk = rankings.byEscalationRate[rankings.byEscalationRate.length - 1]?.department || 'N/A';
+
+  const recommendations = [];
+  if (rankings.bySLACompliance.some(r => r.complianceRate < 80)) {
+    recommendations.push('Focus on SLA compliance improvement for underperforming departments');
+  }
+  if (rankings.byEscalationRate.some(r => r.escalationRate > 10)) {
+    recommendations.push('Implement escalation prevention measures for high-escalation departments');
+  }
+  if (rankings.byResolutionTime.some(r => (r.avgHours || 0) > 24)) {
+    recommendations.push('Review resource allocation for departments with slow resolution times');
+  }
+
+  return {
+    departments: deptAnalytics,
+    rankings,
+    insights: {
+      bestPerforming,
+      mostImproved: null, // Would need historical data
+      highestRisk,
+      recommendations,
+    },
+  };
+}
+
 export default {
   calculateStatusCounts,
   calculateResolutionMetrics,
@@ -680,4 +1106,8 @@ export default {
   calculateCategoryDistribution,
   identifyRiskCategories,
   calculateAllKPIs,
+  calculateHistoricalComparison,
+  generateComparisonPeriods,
+  calculateDepartmentAnalytics,
+  calculateDepartmentComparison,
 };

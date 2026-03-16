@@ -38,11 +38,18 @@ import {
   calculateDailyTrends,
   calculateSLATrend,
   identifyRiskCategories,
+  calculateHistoricalComparison,
+  generateComparisonPeriods,
+  calculateDepartmentComparison,
   type KPIMetrics,
   type SLAComplianceByPriority,
   type OfficerPerformance,
+  type HistoricalComparison,
+  type DepartmentComparison,
 } from '@/services/analyticsService';
+import html2canvas from 'html2canvas';
 import { validateTicketArray, performComprehensiveValidation } from '@/lib/validation';
+import { exportAnalyticsToPDF, exportAnalyticsToExcel, generateExportData } from '@/services/exportService';
 
 interface AnalyticsProps {
   tickets: Ticket[];
@@ -101,6 +108,152 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
   const riskCategories = useMemo(() => {
     return identifyRiskCategories(validTickets);
   }, [validTickets]);
+
+  // ===========================================================================
+  // NEW FEATURES: HISTORICAL COMPARISON & DEPARTMENT ANALYTICS
+  // ===========================================================================
+
+  const [selectedComparisonPeriod, setSelectedComparisonPeriod] = useState<string>('month');
+  const [showHistoricalComparison, setShowHistoricalComparison] = useState(false);
+  const [showDepartmentAnalytics, setShowDepartmentAnalytics] = useState(false);
+
+  const comparisonPeriods = useMemo(() => generateComparisonPeriods(), []);
+
+  const historicalComparison = useMemo(() => {
+    if (!showHistoricalComparison) return null;
+    const period = comparisonPeriods.find(p => p.label.toLowerCase().replace('-', '') === selectedComparisonPeriod);
+    if (!period) return null;
+    return calculateHistoricalComparison(
+      validTickets,
+      period.period1Start,
+      period.period1End,
+      period.period2Start,
+      period.period2End,
+      period.period1Label,
+      period.period2Label
+    );
+  }, [validTickets, selectedComparisonPeriod, showHistoricalComparison, comparisonPeriods]);
+
+  const departmentComparison = useMemo(() => {
+    if (!showDepartmentAnalytics) return null;
+    return calculateDepartmentComparison(validTickets, 30);
+  }, [validTickets, showDepartmentAnalytics]);
+
+  // Chart section references for voucher capture
+  const slaChartRef = React.useRef<HTMLDivElement>(null);
+  const officerChartRef = React.useRef<HTMLDivElement>(null);
+  const categoryChartRef = React.useRef<HTMLDivElement>(null);
+  const dailyTrendsChartRef = React.useRef<HTMLDivElement>(null);
+  const slaTrendsChartRef = React.useRef<HTMLDivElement>(null);
+
+  const copyComputedStyles = (source: HTMLElement, target: HTMLElement) => {
+    const computed = window.getComputedStyle(source);
+    for (let i = 0; i < computed.length; i += 1) {
+      const property = computed[i];
+      const value = computed.getPropertyValue(property);
+      const priority = computed.getPropertyPriority(property);
+      target.style.setProperty(property, value, priority);
+    }
+  };
+
+  const removeUnsupportedColorRules = (doc: Document) => {
+    Array.from(doc.styleSheets).forEach((sheet) => {
+      let rules;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        return;
+      }
+      if (!rules) return;
+      for (let i = rules.length - 1; i >= 0; i -= 1) {
+        const rule = rules[i];
+        const cssText = (rule as CSSStyleRule).style?.cssText || rule.cssText || '';
+        if (/oklch\(/i.test(cssText) || /oklab\(/i.test(cssText)) {
+          sheet.deleteRule(i);
+        }
+      }
+    });
+  };
+
+  const captureChart = async (ref: React.RefObject<HTMLDivElement>) => {
+    if (!ref.current) return undefined;
+
+    const containerId = `html2canvas-snapshot-${Math.random().toString(36).slice(2)}`;
+    ref.current.setAttribute('data-html2canvas-export-root', containerId);
+
+    const canvas = await html2canvas(ref.current, {
+      backgroundColor: '#ffffff',
+      scale: 2,
+      useCORS: true,
+      onclone: (clonedDocument) => {
+        const cloneRoot = clonedDocument.querySelector(`[data-html2canvas-export-root="${containerId}"]`) as HTMLElement | null;
+        if (cloneRoot) {
+          copyComputedStyles(ref.current!, cloneRoot);
+
+          const sourceChildren = ref.current!.querySelectorAll<HTMLElement>('*');
+          const cloneChildren = cloneRoot.querySelectorAll<HTMLElement>('*');
+          sourceChildren.forEach((sourceElement, index) => {
+            const targetElement = cloneChildren[index];
+            if (targetElement) {
+              copyComputedStyles(sourceElement, targetElement);
+            }
+          });
+        }
+
+        removeUnsupportedColorRules(clonedDocument);
+      },
+    });
+
+    ref.current.removeAttribute('data-html2canvas-export-root');
+    return canvas.toDataURL('image/png');
+  };
+
+  const captureChartImages = async () => {
+    return {
+      slaCompliance: await captureChart(slaChartRef),
+      officerPerformance: await captureChart(officerChartRef),
+      categoryDistribution: await captureChart(categoryChartRef),
+      dailyTrends: await captureChart(dailyTrendsChartRef),
+      slaTrends: await captureChart(slaTrendsChartRef),
+    };
+  };
+
+  const handleExportPDF = async () => {
+    const chartImages = await captureChartImages();
+    const exportData = generateExportData(
+      kpis,
+      slaByPriority,
+      officerPerformance,
+      categoryDistribution,
+      riskCategories,
+      dailyTrends,
+      slaTrends,
+      validTickets,
+      officers,
+      'Last 30 days',
+      chartImages
+    );
+    exportAnalyticsToPDF(exportData);
+  };
+
+  const handleExportExcel = async () => {
+    const chartImages = await captureChartImages();
+    const exportData = generateExportData(
+      kpis,
+      slaByPriority,
+      officerPerformance,
+      categoryDistribution,
+      riskCategories,
+      dailyTrends,
+      slaTrends,
+      validTickets,
+      officers,
+      'Last 30 days',
+      chartImages
+    );
+
+    exportAnalyticsToExcel(exportData);
+  };
 
   // Tickets by priority (for visual distribution)
   const priorityStats = useMemo(() => [
@@ -201,14 +354,37 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
             <h1 className="text-2xl font-bold text-gray-900">Analytics Dashboard</h1>
             <p className="text-gray-500 mt-1">Enterprise-grade system analytics and performance metrics</p>
           </div>
-          {validationResult.invalidCount > 0 && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-yellow-600" />
-              <span className="text-xs text-yellow-700">
-                {validationResult.invalidCount} invalid records excluded from analytics
-              </span>
+          <div className="flex items-center gap-3">
+            {/* Export Buttons */}
+            <div className="flex gap-2">
+              <button
+                onClick={handleExportPDF}
+                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+              >
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export PDF
+              </button>
+              <button
+                onClick={handleExportExcel}
+                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+              >
+                <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Export Excel
+              </button>
             </div>
-          )}
+            {validationResult.invalidCount > 0 && (
+              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-yellow-600" />
+                <span className="text-xs text-yellow-700">
+                  {validationResult.invalidCount} invalid records excluded from analytics
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -235,7 +411,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
       </div>
 
       {/* SLA Compliance by Priority - Interactive Chart */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div ref={slaChartRef} className="bg-white rounded-xl border border-gray-200 p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-6">SLA Compliance by Priority</h3>
         {slaChartData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
@@ -318,7 +494,8 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
         <div className="bg-white rounded-xl border border-gray-200 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Distribution by Category</h3>
           {categoryChartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={300}>
+            <div ref={categoryChartRef}>
+              <ResponsiveContainer width="100%" height={300}>
               <BarChart
                 data={categoryChartData}
                 margin={{ top: 20, right: 30, left: 0, bottom: 60 }}
@@ -358,6 +535,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
                 />
               </BarChart>
             </ResponsiveContainer>
+            </div>
           ) : (
             <p className="text-gray-500 text-sm">No category data available</p>
           )}
@@ -425,7 +603,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
       </div>
 
       {/* Daily Trend Chart - Interactive Area Chart */}
-      <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <div ref={dailyTrendsChartRef} className="bg-white rounded-xl border border-gray-200 p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-6">Daily Ticket Volume (30 Days)</h3>
         {dailyTrends.length > 0 ? (
           <ResponsiveContainer width="100%" height={350}>
@@ -507,7 +685,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
 
       {/* Officer Performance Rankings - Interactive Table */}
       {officers.some(o => o.role === 'officer') && (
-        <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <div ref={officerChartRef} className="bg-white rounded-xl border border-gray-200 p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-6">Officer Performance</h3>
           {officerPerformance.length > 0 ? (
             <div className="overflow-x-auto">
@@ -726,6 +904,291 @@ const Analytics: React.FC<AnalyticsProps> = ({ tickets, officers }) => {
           </div>
         </div>
       </div>
+
+      {/* Advanced Analytics Toggle */}
+      <div className="bg-white rounded-xl border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Advanced Analytics</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            onClick={() => setShowHistoricalComparison(!showHistoricalComparison)}
+            className={`p-4 border rounded-lg text-left transition-all ${
+              showHistoricalComparison
+                ? 'border-blue-500 bg-blue-50'
+                : 'border-gray-200 hover:border-gray-300'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <TrendingUp className="w-6 h-6 text-blue-600" />
+              <div>
+                <h4 className="font-medium text-gray-900">Historical Comparison</h4>
+                <p className="text-sm text-gray-500">Compare performance across time periods</p>
+              </div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => setShowDepartmentAnalytics(!showDepartmentAnalytics)}
+            className={`p-4 border rounded-lg text-left transition-all ${
+              showDepartmentAnalytics
+                ? 'border-green-500 bg-green-50'
+                : 'border-gray-200 hover:border-gray-300'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Users className="w-6 h-6 text-green-600" />
+              <div>
+                <h4 className="font-medium text-gray-900">Department Analytics</h4>
+                <p className="text-sm text-gray-500">Department-level performance insights</p>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Historical Comparison Section */}
+      {showHistoricalComparison && historicalComparison && (
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-semibold text-gray-900">Historical Comparison</h3>
+            <select
+              value={selectedComparisonPeriod}
+              onChange={(e) => setSelectedComparisonPeriod(e.target.value)}
+              className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {comparisonPeriods.map((period) => (
+                <option key={period.label} value={period.label.toLowerCase().replace('-', '')}>
+                  {period.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* Period 1 */}
+            <div className="border border-gray-200 rounded-lg p-4">
+              <h4 className="font-medium text-gray-900 mb-3">{historicalComparison.period1.label}</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Total Tickets:</span>
+                  <span className="font-medium">{historicalComparison.period1.kpis.total_tickets}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">SLA Compliance:</span>
+                  <span className="font-medium">{historicalComparison.period1.kpis.sla_compliance_rate}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Avg Resolution:</span>
+                  <span className="font-medium">{historicalComparison.period1.kpis.avg_resolution_hours || 'N/A'}h</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Escalation Rate:</span>
+                  <span className="font-medium">{historicalComparison.period1.kpis.escalation_rate}%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Period 2 */}
+            <div className="border border-gray-200 rounded-lg p-4">
+              <h4 className="font-medium text-gray-900 mb-3">{historicalComparison.period2.label}</h4>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Total Tickets:</span>
+                  <span className="font-medium">{historicalComparison.period2.kpis.total_tickets}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">SLA Compliance:</span>
+                  <span className="font-medium">{historicalComparison.period2.kpis.sla_compliance_rate}%</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Avg Resolution:</span>
+                  <span className="font-medium">{historicalComparison.period2.kpis.avg_resolution_hours || 'N/A'}h</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Escalation Rate:</span>
+                  <span className="font-medium">{historicalComparison.period2.kpis.escalation_rate}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Changes */}
+          <div className="border-t border-gray-200 pt-6">
+            <h4 className="font-medium text-gray-900 mb-4">Period-over-Period Changes</h4>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="text-center">
+                <div className={`text-2xl font-bold ${
+                  historicalComparison.changes.totalTickets.trend === 'up' ? 'text-green-600' :
+                  historicalComparison.changes.totalTickets.trend === 'down' ? 'text-red-600' : 'text-gray-600'
+                }`}>
+                  {historicalComparison.changes.totalTickets.trend === 'up' ? '↗' :
+                   historicalComparison.changes.totalTickets.trend === 'down' ? '↘' : '→'}
+                  {historicalComparison.changes.totalTickets.percentage}%
+                </div>
+                <div className="text-sm text-gray-600">Total Tickets</div>
+              </div>
+
+              <div className="text-center">
+                <div className={`text-2xl font-bold ${
+                  historicalComparison.changes.slaCompliance.trend === 'up' ? 'text-green-600' :
+                  historicalComparison.changes.slaCompliance.trend === 'down' ? 'text-red-600' : 'text-gray-600'
+                }`}>
+                  {historicalComparison.changes.slaCompliance.trend === 'up' ? '↗' :
+                   historicalComparison.changes.slaCompliance.trend === 'down' ? '↘' : '→'}
+                  {historicalComparison.changes.slaCompliance.percentage}%
+                </div>
+                <div className="text-sm text-gray-600">SLA Compliance</div>
+              </div>
+
+              <div className="text-center">
+                <div className={`text-2xl font-bold ${
+                  historicalComparison.changes.avgResolutionTime.trend === 'up' ? 'text-red-600' :
+                  historicalComparison.changes.avgResolutionTime.trend === 'down' ? 'text-green-600' : 'text-gray-600'
+                }`}>
+                  {historicalComparison.changes.avgResolutionTime.trend === 'up' ? '↗' :
+                   historicalComparison.changes.avgResolutionTime.trend === 'down' ? '↘' : '→'}
+                  {historicalComparison.changes.avgResolutionTime.percentage || 0}%
+                </div>
+                <div className="text-sm text-gray-600">Resolution Time</div>
+              </div>
+
+              <div className="text-center">
+                <div className={`text-2xl font-bold ${
+                  historicalComparison.changes.escalationRate.trend === 'up' ? 'text-red-600' :
+                  historicalComparison.changes.escalationRate.trend === 'down' ? 'text-green-600' : 'text-gray-600'
+                }`}>
+                  {historicalComparison.changes.escalationRate.trend === 'up' ? '↗' :
+                   historicalComparison.changes.escalationRate.trend === 'down' ? '↘' : '→'}
+                  {historicalComparison.changes.escalationRate.percentage}%
+                </div>
+                <div className="text-sm text-gray-600">Escalation Rate</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Department Analytics Section */}
+      {showDepartmentAnalytics && departmentComparison && (
+        <div className="space-y-6">
+          {/* Department Rankings */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-6">Department Performance Rankings</h3>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+              {/* SLA Compliance Ranking */}
+              <div>
+                <h4 className="font-medium text-gray-900 mb-3">By SLA Compliance</h4>
+                <div className="space-y-2">
+                  {departmentComparison.rankings.bySLACompliance.slice(0, 5).map((dept) => (
+                    <div key={dept.department} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                      <span className="text-sm font-medium">{dept.department}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600">#{dept.rank}</span>
+                        <span className="text-sm font-bold text-green-600">{dept.complianceRate.toFixed(1)}%</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Volume Ranking */}
+              <div>
+                <h4 className="font-medium text-gray-900 mb-3">By Ticket Volume</h4>
+                <div className="space-y-2">
+                  {departmentComparison.rankings.byVolume.slice(0, 5).map((dept) => (
+                    <div key={dept.department} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                      <span className="text-sm font-medium">{dept.department}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-gray-600">#{dept.rank}</span>
+                        <span className="text-sm font-bold text-blue-600">{dept.tickets} tickets</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Insights */}
+            <div className="border-t border-gray-200 pt-6">
+              <h4 className="font-medium text-gray-900 mb-3">Key Insights</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <CheckCircle className="w-4 h-4 text-green-600" />
+                    <span className="text-sm font-medium text-green-900">Best Performing</span>
+                  </div>
+                  <p className="text-sm text-green-700">{departmentComparison.insights.bestPerforming}</p>
+                </div>
+
+                <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertTriangle className="w-4 h-4 text-red-600" />
+                    <span className="text-sm font-medium text-red-900">Highest Risk</span>
+                  </div>
+                  <p className="text-sm text-red-700">{departmentComparison.insights.highestRisk}</p>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Target className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm font-medium text-blue-900">Recommendations</span>
+                  </div>
+                  <ul className="text-sm text-blue-700 space-y-1">
+                    {departmentComparison.insights.recommendations.map((rec, idx) => (
+                      <li key={idx}>• {rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Department Details */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {departmentComparison.departments.slice(0, 6).map((dept) => (
+              <div key={dept.department} className="bg-white rounded-xl border border-gray-200 p-6">
+                <h4 className="font-semibold text-gray-900 mb-4">{dept.department} Department</h4>
+
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-blue-600">{dept.totalTickets}</div>
+                    <div className="text-sm text-gray-600">Total Tickets</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600">{dept.kpis.slaComplianceRate.toFixed(1)}%</div>
+                    <div className="text-sm text-gray-600">SLA Compliance</div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Avg Resolution:</span>
+                    <span className="font-medium">{dept.kpis.avgResolutionHours?.toFixed(1) || 'N/A'}h</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Escalation Rate:</span>
+                    <span className="font-medium">{dept.kpis.escalationRate.toFixed(1)}%</span>
+                  </div>
+                </div>
+
+                {dept.kpis.topCategories.length > 0 && (
+                  <div className="mt-4">
+                    <h5 className="text-sm font-medium text-gray-900 mb-2">Top Categories</h5>
+                    <div className="space-y-1">
+                      {dept.kpis.topCategories.slice(0, 3).map((cat) => (
+                        <div key={cat.category} className="flex justify-between text-sm">
+                          <span className="text-gray-600">{cat.category}:</span>
+                          <span className="font-medium">{cat.count} ({cat.percentage}%)</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Data Quality Summary */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
