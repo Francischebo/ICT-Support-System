@@ -127,6 +127,36 @@ const AppLayout: React.FC = () => {
     }
   }, [fetchData, isAuthenticated]);
 
+  // Realtime subscriptions: refresh data on DB changes to keep UI accurate
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    // Subscribe to tickets and users changes; call fetchData to reconcile state
+    const ticketsChannel = supabase
+      .channel('public:tickets')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tickets' }, () => {
+        fetchData();
+      })
+      .subscribe();
+
+    const usersChannel = supabase
+      .channel('public:users')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, () => {
+        fetchData();
+      })
+      .subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(ticketsChannel);
+        supabase.removeChannel(usersChannel);
+      } catch (err) {
+        // best-effort cleanup
+        console.warn('Error removing Supabase channels', err);
+      }
+    };
+  }, [isAuthenticated, fetchData]);
+
   // Fetch ticket notes when a ticket is selected
   const fetchTicketNotes = async (ticketId: string) => {
     const { data } = await supabase
