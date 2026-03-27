@@ -13,13 +13,14 @@ import {
   Building,
   X,
   Check,
+  AlertCircle,
 } from 'lucide-react';
 
 interface UserManagementProps {
   users: User[];
-  onAddUser: (user: Omit<User, 'id' | 'created_at' | 'updated_at'>) => void;
-  onUpdateUser: (id: string, updates: Partial<User>) => void;
-  onDeleteUser: (id: string) => void;
+  onAddUser: (user: Omit<User, 'id' | 'created_at' | 'updated_at'>) => Promise<{success: boolean, error?: string}>;
+  onUpdateUser: (id: string, updates: Partial<User>) => Promise<{success: boolean, error?: string}>;
+  onDeleteUser: (id: string) => Promise<{success: boolean, error?: string}>;
 }
 
 const UserManagement: React.FC<UserManagementProps> = ({
@@ -41,6 +42,10 @@ const UserManagement: React.FC<UserManagementProps> = ({
     role: 'staff' as UserRole,
     is_active: true,
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [modalSuccess, setModalSuccess] = useState('');
+  const [listError, setListError] = useState('');
 
   const departments = [
     'ICT',
@@ -77,14 +82,37 @@ const UserManagement: React.FC<UserManagementProps> = ({
     return matchesSearch && matchesRole;
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
+    setModalError('');
+    setModalSuccess('');
+
+    let result;
     if (editingUser) {
-      onUpdateUser(editingUser.id, formData);
+      result = await onUpdateUser(editingUser.id, formData);
     } else {
-      onAddUser(formData);
+      result = await onAddUser(formData);
     }
-    closeModal();
+
+    if (result.success) {
+      setModalSuccess(editingUser ? 'User updated successfully!' : 'User added successfully!');
+      setTimeout(() => {
+        closeModal();
+      }, 1500);
+    } else {
+      setIsSubmitting(false);
+      setModalError(result.error || 'Failed to save user.');
+    }
+  };
+
+  const handleDelete = async (user: User) => {
+    if (!window.confirm(`Are you sure you want to delete ${user.full_name}?`)) return;
+    setListError('');
+    const result = await onDeleteUser(user.id);
+    if (!result.success) {
+      setListError(result.error || 'Failed to delete user.');
+    }
   };
 
   const openEditModal = (user: User) => {
@@ -98,6 +126,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
       role: user.role,
       is_active: user.is_active,
     });
+    setModalError('');
+    setModalSuccess('');
+    setIsSubmitting(false);
     setShowAddModal(true);
   };
 
@@ -113,6 +144,9 @@ const UserManagement: React.FC<UserManagementProps> = ({
       role: 'staff',
       is_active: true,
     });
+    setModalError('');
+    setModalSuccess('');
+    setIsSubmitting(false);
   };
 
   return (
@@ -124,13 +158,34 @@ const UserManagement: React.FC<UserManagementProps> = ({
           <p className="text-gray-500 mt-1">Manage system users and their roles</p>
         </div>
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => {
+            setFormData({
+              email: '',
+              full_name: '',
+              department: '',
+              location: '',
+              phone: '',
+              role: 'staff',
+              is_active: true,
+            });
+            setEditingUser(null);
+            setModalError('');
+            setModalSuccess('');
+            setShowAddModal(true);
+          }}
           className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
         >
           <Plus className="w-5 h-5" />
           Add User
         </button>
       </div>
+      
+      {listError && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 mt-0.5 flex-shrink-0" />
+          <p>{listError}</p>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -142,7 +197,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search users..."
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+              className="w-full pl-12 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
             />
           </div>
           <select
@@ -245,7 +300,7 @@ const UserManagement: React.FC<UserManagementProps> = ({
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => onDeleteUser(user.id)}
+                          onClick={() => handleDelete(user)}
                           className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -263,136 +318,153 @@ const UserManagement: React.FC<UserManagementProps> = ({
       {/* Add/Edit Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-gray-200">
               <h2 className="text-lg font-bold text-gray-900">
                 {editingUser ? 'Edit User' : 'Add New User'}
               </h2>
               <button
                 onClick={closeModal}
-                className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-2 hover:bg-gray-100 rounded-lg transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
               >
                 <X className="w-5 h-5 text-gray-500" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  value={formData.full_name}
-                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                  required
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email *
-                </label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  required
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+            <div className="max-h-[calc(90vh-80px)] overflow-y-auto">
+              <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
+                {modalError && (
+                  <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm">{modalError}</p>
+                  </div>
+                )}
+                {modalSuccess && (
+                  <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg flex items-start gap-3">
+                    <Check className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm">{modalSuccess}</p>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Department *
+                    Full Name *
                   </label>
-                  <select
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                  <input
+                    type="text"
+                    value={formData.full_name}
+                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                    placeholder="Enter full name"
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                  >
-                    <option value="">Select...</option>
-                    {departments.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                  />
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Role *
+                    Email *
                   </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="name@petroleum.go.ke"
                     required
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                  >
-                    <option value="staff">Staff</option>
-                    <option value="officer">ICT Officer</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                  />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Location
-                </label>
-                <input
-                  type="text"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="e.g., Kasneb Towers II, 6th floor"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Department *
+                    </label>
+                    <select
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                      required
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((dept) => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
+                    </select>
+                  </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="+254 7XX XXX XXX"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
-                />
-              </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Role *
+                    </label>
+                    <select
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value as UserRole })}
+                      required
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                    >
+                      <option value="staff">Staff</option>
+                      <option value="officer">ICT Officer</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+                </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="is_active"
-                  checked={formData.is_active}
-                  onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                  className="rounded border-gray-300 text-green-600 focus:ring-green-500"
-                />
-                <label htmlFor="is_active" className="text-sm text-gray-700">
-                  Active user
-                </label>
-              </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.location}
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    placeholder="e.g., Kasneb Towers II, 6th floor"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                  />
+                </div>
 
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                >
-                  {editingUser ? 'Update User' : 'Add User'}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Phone
+                  </label>
+                  <input
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="+254 7XX XXX XXX"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 py-2">
+                  <input
+                    type="checkbox"
+                    id="is_active"
+                    checked={formData.is_active}
+                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                    className="rounded border-gray-300 text-green-600 focus:ring-green-500 w-5 h-5"
+                  />
+                  <label htmlFor="is_active" className="text-sm text-gray-700">
+                    Active user
+                  </label>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-gray-200">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium min-h-[44px]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium min-h-[44px] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSubmitting ? 'Saving...' : (editingUser ? 'Update User' : 'Add User')}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

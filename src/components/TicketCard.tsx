@@ -76,7 +76,7 @@ const TicketCard: React.FC<TicketCardProps> = ({
     return (
       <button
         onClick={onClick}
-        className="w-full text-left p-3 bg-white border border-gray-200 rounded-lg hover:border-green-300 hover:shadow-sm transition-all"
+        className="w-full text-left p-3 bg-white border border-gray-200 rounded-lg hover:border-green-300 hover:shadow-sm transition-all min-h-[44px]"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
@@ -100,7 +100,7 @@ const TicketCard: React.FC<TicketCardProps> = ({
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left p-4 bg-white border rounded-xl hover:shadow-md transition-all ${
+      className={`w-full text-left p-4 sm:p-4 bg-white border rounded-xl hover:shadow-md transition-all min-h-[44px] ${
         isSLABreached ? 'border-red-300 bg-red-50/30' : 'border-gray-200 hover:border-green-300'
       }`}
     >

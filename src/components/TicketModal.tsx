@@ -110,7 +110,7 @@ const TicketModal: React.FC<TicketModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center overflow-y-auto p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-8">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl my-4 max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-start justify-between p-6 border-b border-gray-200">
           <div>
@@ -133,9 +133,9 @@ const TicketModal: React.FC<TicketModalProps> = ({
           </button>
         </div>
 
-        <div className="grid lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-200">
+        <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-200 max-h-[80vh] overflow-hidden">
           {/* Main Content */}
-          <div className="lg:col-span-2 p-6">
+          <div className="lg:col-span-2 p-4 lg:p-6 overflow-y-auto max-h-[60vh] lg:max-h-none">
             {/* Description */}
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-gray-700 mb-2">Description</h3>
@@ -236,7 +236,7 @@ const TicketModal: React.FC<TicketModalProps> = ({
           </div>
 
           {/* Sidebar */}
-          <div className="p-6 bg-gray-50">
+          <div className="p-4 lg:p-6 bg-gray-50 overflow-y-auto max-h-[30vh] lg:max-h-none">
             {/* Requester Info */}
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-gray-700 mb-3">Requester</h3>

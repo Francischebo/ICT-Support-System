@@ -69,12 +69,13 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div
           className="fixed inset-0 bg-black/50 z-40 lg:hidden"
           onClick={onClose}
+          aria-hidden="true"
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:sticky top-0 left-0 h-screen w-64 bg-gray-900 text-white z-50 transform transition-transform duration-300 ease-in-out ${
+        className={`fixed lg:sticky top-0 left-0 h-screen w-80 sm:w-64 bg-green-900 text-white shadow-xl z-50 transform transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -82,25 +83,25 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div className="lg:hidden flex justify-end p-4">
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-gray-800 transition-colors"
+            className="p-2 rounded-lg hover:bg-green-800 transition-colors text-green-100"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Logo */}
-        <div className="hidden lg:flex items-center gap-3 px-6 py-5 border-b border-gray-800">
-          <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-green-600 rounded-lg flex items-center justify-center">
-            <span className="text-white font-bold text-lg">K</span>
+        <div className="flex items-center gap-3 px-6 py-5 border-b border-green-800/60 shadow-sm bg-green-900">
+          <div className="w-10 h-10 bg-gradient-to-br from-white to-green-100 rounded-lg flex items-center justify-center shadow-md">
+            <span className="text-green-800 font-bold text-lg">K</span>
           </div>
           <div>
-            <h1 className="font-bold text-white">ICT Support</h1>
-            <p className="text-xs text-gray-400">Petroleum Kenya</p>
+            <h1 className="font-bold text-white tracking-wide">ICT Support</h1>
+            <p className="text-xs text-green-200">Petroleum Kenya</p>
           </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="px-3 py-4 space-y-1">
+        {/* Scrollable Navigation Area */}
+        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
           {items.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
@@ -114,8 +115,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-4 py-3 rounded-lg transition-all ${
                   isActive
-                    ? 'bg-green-600 text-white'
-                    : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                    ? 'bg-green-700 text-white font-semibold shadow-inner'
+                    : 'bg-transparent text-green-50 hover:bg-green-800 hover:text-white'
                 }`}
               >
                 <div className="flex items-center gap-3">
@@ -132,31 +133,31 @@ const Sidebar: React.FC<SidebarProps> = ({
               </button>
             );
           })}
-        </nav>
+        </div>
 
-        {/* Quick Stats */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-800">
-          <div className="bg-gray-800 rounded-lg p-4">
-            <h3 className="text-sm font-medium text-gray-400 mb-3">Quick Stats</h3>
+        {/* Quick Stats - Bottom-aligned by flex */}
+        <div className="p-4 border-t border-green-800 bg-green-900">
+          <div className="bg-green-800/40 rounded-lg p-4 border border-green-700/50">
+            <h3 className="text-sm font-medium text-green-200 mb-3">Quick Stats</h3>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 bg-yellow-500 rounded-full" />
-                  <span className="text-gray-300">Open</span>
+                  <div className="w-2 h-2 bg-yellow-400 rounded-full shadow-[0_0_6px_rgba(250,204,21,0.6)]" />
+                  <span className="text-green-50">Open</span>
                 </div>
                 <span className="text-white font-medium">{ticketCounts.open}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 bg-blue-500 rounded-full" />
-                  <span className="text-gray-300">Assigned</span>
+                  <div className="w-2 h-2 bg-blue-400 rounded-full shadow-[0_0_6px_rgba(96,165,250,0.6)]" />
+                  <span className="text-green-50">Assigned</span>
                 </div>
                 <span className="text-white font-medium">{ticketCounts.assigned}</span>
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm">
-                  <div className="w-2 h-2 bg-red-500 rounded-full" />
-                  <span className="text-gray-300">Escalated</span>
+                  <div className="w-2 h-2 bg-red-400 rounded-full shadow-[0_0_6px_rgba(248,113,113,0.6)]" />
+                  <span className="text-green-50">Escalated</span>
                 </div>
                 <span className="text-white font-medium">{ticketCounts.escalated}</span>
               </div>

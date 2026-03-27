@@ -95,7 +95,7 @@ export function exportAnalyticsToPDF(data: ExportData): void {
     const row = Math.floor(idx / 3);
     const x = margin + col * (cardWidth + 10);
     const y = cardY + row * (cardHeight + 10);
-    doc.setFillColor(...card.color);
+    doc.setFillColor(...(card.color as [number, number, number]));
     doc.roundedRect(x, y, cardWidth, cardHeight, 5, 5, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(10);
@@ -263,8 +263,27 @@ export function exportAnalyticsToPDF(data: ExportData): void {
       if (img) {
         doc.addPage();
         makeSectionHeading(`${entry.label} Chart`, 40);
+        
+        // Ensure accurate scaling without stretching
+        const props = doc.getImageProperties(img);
+        const originalRatio = props.width / props.height;
+        const maxWidth = pageWidth - margin * 2;
         const availableHeight = doc.internal.pageSize.height - 80;
-        doc.addImage(img, 'PNG', margin, 60, pageWidth - margin * 2, availableHeight);
+        
+        // Calculate dimensions maintaining aspect ratio
+        let finalWidth = maxWidth;
+        let finalHeight = finalWidth / originalRatio;
+        
+        // Scale down further if it exceeds page height
+        if (finalHeight > availableHeight) {
+          finalHeight = availableHeight;
+          finalWidth = finalHeight * originalRatio;
+        }
+        
+        // Center the chart horizontally
+        const xOffset = margin + (maxWidth - finalWidth) / 2;
+        
+        doc.addImage(img, 'PNG', xOffset, 70, finalWidth, finalHeight);
       }
     });
   }
@@ -467,18 +486,15 @@ export function exportAnalyticsToExcel(data: ExportData): void {
   applySheetFormat(ticketsSheet, [12, 35, 12, 10, 15, 18, 18, 18, 18, 18, 18]);
 
   // Chart snapshot sheet (for BI review / manual visuals)
-  if (data.chartImages) {
-    const chartSheet = XLSX.utils.aoa_to_sheet([
-      ['Chart Name', 'Image DataURL (base64)', 'Notes'],
-      ['slaCompliance', data.chartImages.slaCompliance ?? '', 'Open in browser with data URI if needed'],
-      ['officerPerformance', data.chartImages.officerPerformance ?? '', 'NOTE: image embedding is not fully supported by xlsx in browser'],
-      ['categoryDistribution', data.chartImages.categoryDistribution ?? '', ''] ,
-      ['dailyTrends', data.chartImages.dailyTrends ?? '', ''] ,
-      ['slaTrends', data.chartImages.slaTrends ?? '', ''] ,
-    ]);
-    XLSX.utils.book_append_sheet(workbook, chartSheet, 'Chart Snapshots');
-    applySheetFormat(chartSheet, [20, 100, 30]);
-  }
+  const chartSheet = XLSX.utils.aoa_to_sheet([
+    ['Analytics Charts & Visuals'],
+    [''],
+    ['Note: Embedded graphical charts and diagrams are available in the PDF Export.'],
+    ['Excel currently exports the raw underlying data arrays that power the dashboard.'],
+    ['To view exact visual charts, please generate the PDF Export from the dashboard instead.'],
+  ]);
+  XLSX.utils.book_append_sheet(workbook, chartSheet, 'Visuals Note');
+  applySheetFormat(chartSheet, [90]);
 
   const fileName = `analytics-report-${new Date().toISOString().split('T')[0]}.xlsx`;
   XLSX.writeFile(workbook, fileName);

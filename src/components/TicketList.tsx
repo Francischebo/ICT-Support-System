@@ -134,7 +134,7 @@ const TicketList: React.FC<TicketListProps> = ({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col space-y-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0 gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
           {subtitle && <p className="text-gray-500 mt-1">{subtitle}</p>}
@@ -182,7 +182,7 @@ const TicketList: React.FC<TicketListProps> = ({
           </div>
 
           {/* Filter Dropdowns */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as TicketStatus | 'all')}
@@ -267,7 +267,7 @@ const TicketList: React.FC<TicketListProps> = ({
           </p>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredTickets.map((ticket) => (
             <TicketCard
               key={ticket.id}

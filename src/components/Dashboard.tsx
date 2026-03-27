@@ -111,7 +111,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -134,7 +134,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       {/* Quick Actions */}
       <div className="bg-white rounded-xl border border-gray-200 p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {quickActions[userRole].map((action) => {
             const Icon = action.icon;
             return (
@@ -169,7 +169,7 @@ const Dashboard: React.FC<DashboardProps> = ({
               <p className="text-gray-500">No tickets yet</p>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {recentTickets.slice(0, 6).map((ticket) => (
                 <TicketCard
                   key={ticket.id}

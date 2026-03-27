@@ -172,7 +172,7 @@ const NewTicketForm: React.FC<NewTicketFormProps> = ({ onSubmit, defaultValues }
             <label className="block text-sm font-semibold text-gray-700 mb-3">
               What type of issue are you experiencing? *
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {categories.map((cat) => (
                 <button
                   key={cat.value}
@@ -275,7 +275,7 @@ const NewTicketForm: React.FC<NewTicketFormProps> = ({ onSubmit, defaultValues }
           {/* Contact Information */}
           <div className="border-t border-gray-200 pt-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Your Information</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
                   Full Name *

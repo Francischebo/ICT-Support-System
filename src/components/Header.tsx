@@ -92,8 +92,8 @@ const Header: React.FC<HeaderProps> = ({
 
             {showUserMenu && (
               <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowUserMenu(false)} />
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
+                <div className="fixed inset-0 z-10" onClick={() => setShowUserMenu(false)} aria-hidden="true" />
+                <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-20">
                   <div className="px-4 py-3 border-b border-gray-100">
                     <p className="font-medium text-gray-900">{currentUser.full_name}</p>
                     <p className="text-sm text-gray-500">{currentUser.email}</p>

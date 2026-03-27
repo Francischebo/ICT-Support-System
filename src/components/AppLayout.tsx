@@ -418,34 +418,48 @@ const AppLayout: React.FC = () => {
   };
 
   // Handle user management
-  const handleAddUser = async (userData: Omit<User, 'id' | 'created_at' | 'updated_at'>) => {
+  const handleAddUser = async (userData: Omit<User, 'id' | 'created_at' | 'updated_at'>): Promise<{success: boolean, error?: string}> => {
     const { data, error } = await supabase
       .from('users')
       .insert([userData])
       .select()
       .single();
 
-    if (data && !error) {
-      setUsers([...users, data]);
+    if (error) {
+      return { success: false, error: error.message };
     }
+
+    if (data) {
+      setUsers([...users, data]);
+      return { success: true };
+    }
+    
+    return { success: false, error: 'Failed to add user.' };
   };
 
-  const handleUpdateUser = async (id: string, updates: Partial<User>) => {
+  const handleUpdateUser = async (id: string, updates: Partial<User>): Promise<{success: boolean, error?: string}> => {
     const { error } = await supabase
       .from('users')
       .update({ ...updates, updated_at: new Date().toISOString() })
       .eq('id', id);
 
-    if (!error) {
-      setUsers(users.map((u) => (u.id === id ? { ...u, ...updates } : u)));
+    if (error) {
+      return { success: false, error: error.message };
     }
+
+    setUsers(users.map((u) => (u.id === id ? { ...u, ...updates } : u)));
+    return { success: true };
   };
 
-  const handleDeleteUser = async (id: string) => {
+  const handleDeleteUser = async (id: string): Promise<{success: boolean, error?: string}> => {
     const { error } = await supabase.from('users').delete().eq('id', id);
-    if (!error) {
-      setUsers(users.filter((u) => u.id !== id));
+    
+    if (error) {
+      return { success: false, error: error.message };
     }
+    
+    setUsers(users.filter((u) => u.id !== id));
+    return { success: true };
   };
 
   // Handle notification actions
@@ -646,7 +660,7 @@ const AppLayout: React.FC = () => {
         />
 
         {/* Page Content */}
-        <main className="flex-1 p-4 lg:p-6 overflow-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-6 overflow-auto">
           {renderView()}
         </main>
 

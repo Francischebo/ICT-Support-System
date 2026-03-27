@@ -155,18 +155,27 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
   return (
     <div className="max-w-6xl mx-auto">
       {/* Header with gradient */}
-      <div className="mb-8">
+      <div className="mb-6 sm:mb-8">
         <div className="relative">
           <div className="absolute inset-0 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 rounded-2xl opacity-10"></div>
-          <div className="relative p-6 md:p-8">
-            <div className="flex items-center justify-between">
+          <div className="relative p-4 sm:p-6 md:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-3xl md:text-4xl font-bold text-gray-900 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-gray-900 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                   Settings
                 </h1>
-                <p className="text-gray-600 mt-2 text-lg">
+                <p className="text-gray-600 mt-2 text-base sm:text-lg">
                   Customize your experience and preferences
                 </p>
+              </div>
+              <div className="flex sm:hidden items-center gap-3 px-4 py-2 bg-white border border-gray-200 rounded-xl shadow-sm w-full sm:w-auto">
+                <div className={`p-2 rounded-lg ${getColorClasses('blue')}`}>
+                  <User className="w-5 h-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-gray-900 truncate">{currentUser.full_name}</p>
+                  <p className="text-sm text-gray-500 capitalize">{currentUser.role}</p>
+                </div>
               </div>
               <div className="hidden md:flex items-center gap-3 px-4 py-2 bg-white border border-gray-200 rounded-xl shadow-sm">
                 <div className={`p-2 rounded-lg ${getColorClasses('blue')}`}>
@@ -203,10 +212,10 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
         )}
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-8">
+      <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
         {/* Left sidebar - Settings navigation */}
         <div className="lg:w-64 flex-shrink-0">
-          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm sticky top-6">
+          <div className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 shadow-sm sticky top-6">
             <h3 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
               <SettingsIcon className="w-5 h-5 text-gray-500" />
               Categories
@@ -216,7 +225,7 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                 <button
                   key={section.id}
                   onClick={() => setActiveTab(section.id as any)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                  className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 rounded-xl transition-all duration-200 min-h-[48px] ${
                     activeTab === section.id
                       ? 'bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-100 text-blue-700 shadow-sm'
                       : 'text-gray-600 hover:bg-gray-50'
@@ -225,7 +234,7 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                   <div className={`p-2 rounded-lg ${getColorClasses(section.color)}`}>
                     <section.icon className="w-4 h-4" />
                   </div>
-                  <span className="font-medium">{section.label}</span>
+                  <span className="font-medium text-left">{section.label}</span>
                 </button>
               ))}
 
@@ -233,7 +242,7 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
               {isOfficer && (
                 <button
                   onClick={() => setActiveTab('advanced')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                  className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 rounded-xl transition-all duration-200 min-h-[48px] ${
                     activeTab === 'advanced'
                       ? 'bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-100 text-amber-700 shadow-sm'
                       : 'text-gray-600 hover:bg-gray-50'
@@ -242,14 +251,14 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                   <div className="p-2 rounded-lg bg-amber-500 text-white">
                     <Shield className="w-4 h-4" />
                   </div>
-                  <span className="font-medium">Officer Tools</span>
+                  <span className="font-medium text-left">Officer Tools</span>
                 </button>
               )}
 
               {isAdmin && (
                 <button
                   onClick={() => setActiveTab('advanced')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
+                  className={`w-full flex items-center gap-3 px-3 sm:px-4 py-3 rounded-xl transition-all duration-200 min-h-[48px] ${
                     activeTab === 'advanced'
                       ? 'bg-gradient-to-r from-red-50 to-pink-50 border border-red-100 text-red-700 shadow-sm'
                       : 'text-gray-600 hover:bg-gray-50'
@@ -258,12 +267,12 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                   <div className="p-2 rounded-lg bg-red-500 text-white">
                     <Lock className="w-4 h-4" />
                   </div>
-                  <span className="font-medium">Admin Controls</span>
+                  <span className="font-medium text-left">Admin Controls</span>
                 </button>
               )}
             </nav>
 
-            <div className="mt-8 pt-6 border-t border-gray-200">
+            <div className="mt-6 sm:mt-8 pt-6 border-t border-gray-200">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-gradient-to-br from-blue-100 to-purple-100 rounded-lg">
                   <Sparkles className="w-5 h-5 text-blue-600" />
@@ -293,20 +302,20 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-6">
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                      <label className="flex items-center justify-between cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-blue-50 rounded-lg text-blue-600 group-hover:bg-blue-100 transition-colors">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                  <div className="space-y-4 sm:space-y-6">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <label className="flex items-center justify-between cursor-pointer group min-h-[48px]">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="p-2 bg-blue-50 rounded-lg text-blue-600 group-hover:bg-blue-100 transition-colors flex-shrink-0">
                             <Eye className="w-5 h-5" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="font-medium text-gray-900">Show Resolved Tickets</p>
                             <p className="text-sm text-gray-500">Display completed tickets in lists</p>
                           </div>
                         </div>
-                        <div className="relative">
+                        <div className="relative ml-3 flex-shrink-0">
                           <input
                             type="checkbox"
                             checked={userSettings.showResolvedTickets}
@@ -326,18 +335,18 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                       </label>
                     </div>
 
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                      <label className="flex items-center justify-between cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-purple-50 rounded-lg text-purple-600 group-hover:bg-purple-100 transition-colors">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <label className="flex items-center justify-between cursor-pointer group min-h-[48px]">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="p-2 bg-purple-50 rounded-lg text-purple-600 group-hover:bg-purple-100 transition-colors flex-shrink-0">
                             <Zap className="w-5 h-5" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="font-medium text-gray-900">Compact View</p>
                             <p className="text-sm text-gray-500">Show more items per page</p>
                           </div>
                         </div>
-                        <div className="relative">
+                        <div className="relative ml-3 flex-shrink-0">
                           <input
                             type="checkbox"
                             checked={userSettings.compactView}
@@ -358,19 +367,19 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                     </div>
                   </div>
 
-                  <div className="space-y-6">
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                      <label className="flex items-center justify-between cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-green-50 rounded-lg text-green-600 group-hover:bg-green-100 transition-colors">
+                  <div className="space-y-4 sm:space-y-6">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <label className="flex items-center justify-between cursor-pointer group min-h-[48px]">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="p-2 bg-green-50 rounded-lg text-green-600 group-hover:bg-green-100 transition-colors flex-shrink-0">
                             <Users className="w-5 h-5" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="font-medium text-gray-900">Show Avatars</p>
                             <p className="text-sm text-gray-500">Display user profile pictures</p>
                           </div>
                         </div>
-                        <div className="relative">
+                        <div className="relative ml-3 flex-shrink-0">
                           <input
                             type="checkbox"
                             checked={userSettings.showAvatars}
@@ -390,13 +399,13 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
                       </label>
                     </div>
 
-                    <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-                      <label className="flex items-center justify-between cursor-pointer group">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-red-50 rounded-lg text-red-600 group-hover:bg-red-100 transition-colors">
+                    <div className="bg-white p-4 sm:p-5 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+                      <label className="flex items-center justify-between cursor-pointer group min-h-[48px]">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div className="p-2 bg-red-50 rounded-lg text-red-600 group-hover:bg-red-100 transition-colors flex-shrink-0">
                             <AlertCircle className="w-5 h-5" />
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="font-medium text-gray-900">Highlight Urgent</p>
                             <p className="text-sm text-gray-500">Color-code urgent tickets</p>
                           </div>
@@ -837,12 +846,12 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
           )}
 
           {/* Save/Reset Buttons */}
-          <div className="mt-8 p-6 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl border border-blue-100 shadow-sm">
-            <div className="flex flex-col sm:flex-row gap-4">
+          <div className="mt-6 sm:mt-8 p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl border border-blue-100 shadow-sm">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
               <button
                 onClick={handleSaveSettings}
                 disabled={isSaving || !hasUnsavedChanges}
-                className={`flex-1 px-6 py-4 rounded-xl font-medium transition-all duration-200 flex items-center justify-center gap-3 shadow-sm ${
+                className={`flex-1 px-4 sm:px-6 py-3 sm:py-4 rounded-xl font-medium transition-all duration-200 flex items-center justify-center gap-2 sm:gap-3 shadow-sm min-h-[48px] ${
                   hasUnsavedChanges && !isSaving
                     ? 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transform hover:-translate-y-0.5'
                     : 'bg-gray-100 text-gray-400 cursor-not-allowed'
@@ -850,28 +859,28 @@ const Settings: React.FC<SettingsProps> = ({ currentUser }) => {
               >
                 {isSaving ? (
                   <>
-                    <RefreshCw className="w-5 h-5 animate-spin" />
-                    <span className="text-lg">Saving...</span>
+                    <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
+                    <span className="text-base sm:text-lg">Saving...</span>
                   </>
                 ) : (
                   <>
-                    <Save className="w-5 h-5" />
-                    <span className="text-lg">Save Changes</span>
+                    <Save className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <span className="text-base sm:text-lg">Save Changes</span>
                   </>
                 )}
               </button>
               
               <button
                 onClick={handleResetSettings}
-                className="flex-1 px-6 py-4 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-xl transition-all duration-200 hover:shadow-md flex items-center justify-center gap-3"
+                className="flex-1 px-4 sm:px-6 py-3 sm:py-4 bg-white border border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-xl transition-all duration-200 hover:shadow-md flex items-center justify-center gap-2 sm:gap-3 min-h-[48px]"
               >
-                <RefreshCw className="w-5 h-5" />
-                <span className="text-lg">Reset to Default</span>
+                <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span className="text-base sm:text-lg">Reset to Default</span>
               </button>
             </div>
             
-            <div className="mt-4 flex items-center gap-3 text-sm text-gray-600">
-              <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+            <div className="mt-3 sm:mt-4 flex items-start gap-3 text-sm text-gray-600">
+              <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
               <p>
                 Changes are saved to your account and will apply immediately to your session.
               </p>

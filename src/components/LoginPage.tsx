@@ -30,9 +30,8 @@ const LoginPage: React.FC = () => {
   // Password reset states
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
-  const [demoResetToken, setDemoResetToken] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,10 +57,6 @@ const LoginPage: React.FC = () => {
     
     if (result.success) {
       setSuccess('If an account exists with this email, a reset link has been sent.');
-      // For demo purposes, show the reset token
-      if (result.resetToken) {
-        setDemoResetToken(result.resetToken);
-      }
     } else {
       setError(result.error || 'Failed to request password reset');
     }
@@ -69,18 +64,20 @@ const LoginPage: React.FC = () => {
     setIsLoading(false);
   };
 
+
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
 
-    if (newPassword !== confirmPassword) {
+    if (newPassword !== resetConfirmPassword) {
       setError('Passwords do not match');
       return;
     }
 
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters');
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+={}[\]|:;"'<>,.?/~`]).{8,}$/;
+    if (!passwordRegex.test(newPassword)) {
+      setError('Password must be at least 8 characters and include uppercase, lowercase, number, and special character.');
       return;
     }
 
@@ -94,9 +91,8 @@ const LoginPage: React.FC = () => {
         setView('login');
         setSuccess('');
         setNewPassword('');
-        setConfirmPassword('');
+        setResetConfirmPassword('');
         setResetToken('');
-        setDemoResetToken('');
       }, 2000);
     } else {
       setError(result.error || 'Failed to reset password');
@@ -120,7 +116,7 @@ const LoginPage: React.FC = () => {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@petroleum.go.ke"
             required
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
+            className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
           />
         </div>
       </div>
@@ -209,6 +205,8 @@ const LoginPage: React.FC = () => {
     </form>
   );
 
+
+
   const renderForgotPassword = () => (
     <form onSubmit={handleForgotPassword} className="space-y-5">
       <button
@@ -217,7 +215,6 @@ const LoginPage: React.FC = () => {
           setView('login');
           setError('');
           setSuccess('');
-          setDemoResetToken('');
         }}
         className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
       >
@@ -267,27 +264,6 @@ const LoginPage: React.FC = () => {
         </div>
       )}
 
-      {/* Demo: Show reset token */}
-      {demoResetToken && (
-        <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-          <p className="text-sm font-medium text-yellow-800 mb-2">Demo Mode: Reset Token Generated</p>
-          <p className="text-xs text-yellow-700 mb-3">
-            In production, this would be sent via email. For demo purposes, click below to reset your password.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setResetToken(demoResetToken);
-              setView('reset-password');
-              setSuccess('');
-            }}
-            className="w-full py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition-colors text-sm font-medium"
-          >
-            Reset Password Now
-          </button>
-        </div>
-      )}
-
       <button
         type="submit"
         disabled={isLoading}
@@ -314,7 +290,6 @@ const LoginPage: React.FC = () => {
           setError('');
           setSuccess('');
           setResetToken('');
-          setDemoResetToken('');
         }}
         className="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-4"
       >
@@ -341,11 +316,11 @@ const LoginPage: React.FC = () => {
           <input
             type={showNewPassword ? 'text' : 'password'}
             id="new-password"
+            autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="Enter new password"
             required
-            minLength={8}
             className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
           />
           <button
@@ -356,7 +331,7 @@ const LoginPage: React.FC = () => {
             {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
           </button>
         </div>
-        <p className="text-xs text-gray-500 mt-1">Must be at least 8 characters</p>
+        <p className="text-xs text-gray-500 mt-1">Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char</p>
       </div>
 
       <div>
@@ -368,8 +343,9 @@ const LoginPage: React.FC = () => {
           <input
             type={showNewPassword ? 'text' : 'password'}
             id="confirm-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            autoComplete="new-password"
+            value={resetConfirmPassword}
+            onChange={(e) => setResetConfirmPassword(e.target.value)}
             placeholder="Confirm new password"
             required
             className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
@@ -455,8 +431,8 @@ const LoginPage: React.FC = () => {
       </div>
 
       {/* Right Panel - Login Form */}
-      <div className="flex-1 flex items-center justify-center p-8">
-        <div className="w-full max-w-md">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-8">
+        <div className="w-full max-w-md mx-4">
           {/* Mobile Logo */}
           <div className="lg:hidden text-center mb-8">
             <div className="w-16 h-16 bg-green-600 rounded-xl flex items-center justify-center mx-auto mb-4">
